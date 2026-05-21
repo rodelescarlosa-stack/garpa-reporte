@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GARPA — Reporte Financiero</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f5f4f1; --surface:#ffffff; --surface2:#f0efe9;
+    --border:rgba(0,0,0,0.08); --border-md:rgba(0,0,0,0.14);
+    --text:#1a1a18; --text2:#6b6b65; --text3:#a0a09a;
+    --green:#1d9e75; --green-bg:rgba(29,158,117,0.10);
+    --red:#e24b4a; --red-bg:rgba(226,75,74,0.10);
+    --amber:#ba7517; --blue:#185fa5; --purple:#534ab7;
+    --navy:#0f2744;
+    --radius:10px; --radius-sm:6px;
+    --mono:'DM Mono',monospace; --sans:'DM Sans',sans-serif;
+  }
+  body { font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;padding:2rem; }
+
+  /* ── UPLOAD SCREEN ── */
+  #upload-screen {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:80vh; gap:1.5rem;
+  }
+  .upload-logo { width:56px;height:56px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:18px;color:#fff;letter-spacing:.5px;border:1px solid rgba(255,255,255,0.1); }
+  .upload-title { font-size:22px;font-weight:500;letter-spacing:-.3px; }
+  .upload-sub { font-size:14px;color:var(--text2); }
+  .upload-zone {
+    border:1px dashed var(--border-md); border-radius:var(--radius);
+    padding:3rem 4rem; text-align:center; cursor:pointer;
+    transition:all .2s; background:var(--surface);
+  }
+  .upload-zone:hover { border-color:var(--blue);background:rgba(55,138,221,0.05); }
+  .upload-zone.drag { border-color:var(--blue);background:rgba(55,138,221,0.08); }
+  .upload-icon { font-size:36px;margin-bottom:.75rem;opacity:.5; }
+  .upload-cta { font-size:14px;color:var(--text2);margin-bottom:.35rem; }
+  .upload-hint { font-size:12px;color:var(--text3);font-family:var(--mono); }
+  #file-input { display:none; }
+  .upload-btn {
+    padding:10px 28px;background:var(--blue);color:#fff;border:none;
+    border-radius:var(--radius-sm);font-family:var(--sans);font-size:14px;
+    font-weight:500;cursor:pointer;transition:opacity .15s;
+  }
+  .upload-btn:hover { opacity:.85; }
+
+  /* ── REPORT ── */
+  #report { display:none; }
+  .page-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem; }
+  .brand { display:flex;align-items:center;gap:14px; }
+  .brand-mark { width:44px;height:44px;border-radius:50%;background:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:#fff;border:1px solid rgba(255,255,255,0.1); }
+  .brand-name { font-size:20px;font-weight:600;letter-spacing:-.3px; }
+  .brand-sub { font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:1.2px;margin-top:1px; }
+  .header-right { display:flex;align-items:center;gap:10px; }
+  .period-chip { font-family:var(--mono);font-size:12px;padding:6px 14px;background:var(--surface);border:.5px solid var(--border-md);border-radius:99px;color:var(--text2); }
+  .change-btn { font-family:var(--sans);font-size:12px;padding:6px 14px;background:transparent;border:.5px solid var(--border-md);border-radius:99px;color:var(--text3);cursor:pointer;transition:all .15s; }
+  .change-btn:hover { color:var(--text2);border-color:rgba(255,255,255,0.2); }
+
+  .monthly-banner { background:var(--navy);border-radius:var(--radius);padding:1.5rem 2rem;margin-bottom:1.5rem;display:grid;grid-template-columns:1fr auto;gap:2rem;align-items:center;border:.5px solid rgba(255,255,255,0.07); }
+  .monthly-label { font-size:11px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:.35rem; }
+  .monthly-title { font-size:18px;font-weight:500;color:#fff; }
+  .monthly-kpis { display:flex;gap:2rem; }
+  .m-kpi { text-align:right; }
+  .m-kpi-label { font-size:10px;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px; }
+  .m-kpi-value { font-family:var(--mono);font-size:15px;font-weight:500;color:#fff; }
+  .m-kpi-value.neg { color:var(--amber); }
+
+  .tabs { display:flex;gap:4px;margin-bottom:1rem;background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);padding:5px; }
+  .tab { flex:1;padding:8px 0;text-align:center;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;border-radius:var(--radius-sm);border:none;background:transparent;transition:all .15s;font-family:var(--sans); }
+  .tab:hover { background:var(--surface2);color:var(--text); }
+  .tab.active { background:var(--navy);color:#fff; }
+  .tab-label { font-size:10px;display:block;opacity:.6;margin-top:1px;font-weight:400; }
+  .week-panel { display:none; }
+  .week-panel.active { display:block; }
+
+  .top-row { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px; }
+  .balance-card { background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem; }
+  .bal-label { font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:5px; }
+  .bal-value { font-family:var(--mono);font-size:22px;font-weight:500; }
+
+  .kpi-strip { display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:10px; }
+  .kpi-card { background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);padding:.875rem 1rem;border-top:2.5px solid transparent; }
+  .kpi-card.ing { border-top-color:var(--green); }
+  .kpi-card.egr { border-top-color:var(--red); }
+  .kpi-card.flu { border-top-color:var(--amber); }
+  .kpi-card.cxc { border-top-color:var(--blue); }
+  .kpi-card.cxp { border-top-color:var(--purple); }
+  .kpi-label { font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px; }
+  .kpi-value { font-family:var(--mono);font-size:15px;font-weight:500; }
+  .kpi-card.ing .kpi-value { color:var(--green); }
+  .kpi-card.egr .kpi-value { color:var(--red); }
+  .kpi-card.flu .kpi-value { color:var(--amber); }
+  .kpi-card.cxc .kpi-value { color:var(--blue); }
+  .kpi-card.cxp .kpi-value { color:var(--purple); }
+
+  .flow-wrap { background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);padding:.875rem 1.25rem;margin-bottom:1.25rem; }
+  .flow-bar-track { height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:6px 0; }
+  .flow-bar-fill { height:100%;border-radius:99px;transition:width .4s ease; }
+  .flow-legend { display:flex;justify-content:space-between;font-size:11px;font-family:var(--mono);color:var(--text3);margin-top:4px; }
+  .flow-legend .il { color:var(--green); }
+  .flow-legend .el { color:var(--red); }
+
+  .sec-head { font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:.6rem;display:flex;align-items:center;gap:10px; }
+  .sec-head::after { content:'';flex:1;height:.5px;background:var(--border); }
+
+  .tbl-wrap { background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:1.25rem; }
+  table { width:100%;border-collapse:collapse;font-size:13px; }
+  thead th { font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:1px;padding:.65rem 1rem;text-align:left;background:var(--surface2);border-bottom:.5px solid var(--border); }
+  thead th.r { text-align:right; }
+  tbody td { padding:.6rem 1rem;color:var(--text2);border-bottom:.5px solid var(--border);vertical-align:middle; }
+  tbody tr:last-child td { border-bottom:none; }
+  tbody td.r { text-align:right;font-family:var(--mono);font-size:12px; }
+  .op-chip { font-family:var(--mono);font-size:11px;background:var(--surface2);border:.5px solid var(--border-md);border-radius:4px;padding:2px 7px;white-space:nowrap;color:var(--text2); }
+  .util-pos { font-family:var(--mono);font-size:11px;background:var(--green-bg);color:#27c98a;border-radius:4px;padding:2px 8px;white-space:nowrap; }
+  .util-neg { font-family:var(--mono);font-size:11px;background:var(--red-bg);color:#f07070;border-radius:4px;padding:2px 8px;white-space:nowrap; }
+  .note-txt { font-size:11px;color:var(--text3);font-style:italic; }
+  .tbl-total td { background:var(--surface2);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;color:var(--text)!important;border-top:.5px solid var(--border-md)!important;border-bottom:none!important; }
+  .tbl-total td.r { font-family:var(--mono); }
+
+  .two-col { display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.25rem; }
+  .mini-card { background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);overflow:hidden; }
+  .mini-foot td { font-size:11px!important;font-weight:500!important;text-transform:uppercase;letter-spacing:.8px;background:var(--surface2)!important;color:var(--text)!important;border-top:.5px solid var(--border-md)!important;border-bottom:none!important; }
+  .mini-foot td.r { font-family:var(--mono); }
+  .dim { color:var(--text3)!important;font-style:italic;font-size:11px!important; }
+  .no-data { background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);padding:3rem;text-align:center;color:var(--text3);font-size:14px; }
+</style>
+</head>
+<body>
+
+<!-- UPLOAD SCREEN -->
+<div id="upload-screen">
+  <div class="upload-logo">GA</div>
+  <div style="text-align:center">
+    <div class="upload-title">GARPA — Reporte Financiero</div>
+    <div class="upload-sub" style="margin-top:.35rem">Sube el archivo Excel mensual para generar el reporte</div>
+  </div>
+  <div class="upload-zone" id="drop-zone">
+    <div class="upload-icon">📊</div>
+    <div class="upload-cta">Arrastra aquí tu archivo Excel</div>
+    <div class="upload-hint" style="margin-bottom:1.25rem">.xlsx — Formato GARPA mensual</div>
+    <button class="upload-btn" onclick="document.getElementById('file-input').click()">Seleccionar archivo</button>
+  </div>
+  <input type="file" id="file-input" accept=".xlsx,.xls">
+</div>
+
+<!-- REPORT -->
+<div id="report">
+  <header class="page-header">
+    <div class="brand">
+      <div class="brand-mark">GA</div>
+      <div>
+        <div class="brand-name">GARPA</div>
+        <div class="brand-sub">Service &amp; Technology Petroleum</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="period-chip" id="period-label">—</span>
+      <button class="change-btn" onclick="resetUpload()">↩ Cambiar archivo</button>
+    </div>
+  </header>
+
+  <div class="monthly-banner" id="monthly-banner"></div>
+
+  <div class="tabs" id="tabs-bar" role="tablist"></div>
+
+  <div id="panels-container"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ── Drag & drop ──
+const dz = $('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+$('file-input').addEventListener('change', e => handleFile(e.target.files[0]));
+
+function resetUpload() {
+  $('report').style.display = 'none';
+  $('upload-screen').style.display = 'flex';
+  $('file-input').value = '';
+}
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const data = parseWorkbook(wb);
+      renderReport(data, file.name);
+    } catch(err) {
+      alert('Error leyendo el archivo. Verifica que sea el formato GARPA correcto.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── Parser ──
+function parseWorkbook(wb) {
+  const result = { summary: null, weeks: [] };
+
+  wb.SheetNames.forEach(name => {
+    const ws = wb.Sheets[name];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    if (name.toLowerCase().includes('resumen')) {
+      result.summary = parseSummary(rows);
+      result.summaryName = name;
+    } else if (name.toLowerCase().includes('semana')) {
+      result.weeks.push(parseWeek(rows, name));
+    }
+  });
+
+  return result;
+}
+
+function v(x) {
+  const n = parseFloat(x);
+  return isNaN(n) ? 0 : n;
+}
+
+function parseSummary(rows) {
+  const s = {};
+  const MONTHS = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  rows.forEach(r => {
+    r.forEach((cell, ci) => {
+      const lbl = String(cell || '').toUpperCase();
+      if (lbl.includes('TOTAL INGRESOS')) s.ingresos = v(r[ci+1]);
+      if (lbl.includes('TOTAL EGRESOS'))  s.egresos  = v(r[ci+1]);
+      if (lbl.includes('COBRAR'))         s.cxc      = v(r[ci+1]);
+      if (lbl.includes('PAGAR'))          s.cxp      = v(r[ci+1]);
+      if (lbl.includes('FLUJO'))          s.flujo    = v(r[ci+1]);
+      MONTHS.forEach(m => {
+        if (lbl.includes(m) && lbl.length > m.length + 2) {
+          const yr = lbl.match(/20\d{2}/);
+          s.periodo = m[0] + m.slice(1).toLowerCase() + (yr ? ' ' + yr[0] : '');
+        }
+      });
+    });
+  });
+  return s;
+}
+
+function parseWeek(rows, name) {
+  const w = {
+    name, periodo: '', saldoInicial: 0, saldoActual: 0,
+    ingresos: 0, egresos: 0, flujo: 0, cxc: 0, cxp: 0,
+    operaciones: [], gastosFijos: [], gastosNoOp: [], cuentasCobrar: [], cuentasPagar: []
+  };
+
+  let section = '';
+  let inOps = false;
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const c0 = String(r[0] || '').trim();
+    const c0u = c0.toUpperCase();
+
+    if (c0u.includes('SEMANA')) { w.semana = c0; continue; }
+    if (c0u.match(/^\d{1,2}\s*[-–]\s*\d{1,2}/)) { w.periodo = c0; continue; }
+    if (c0u.includes('SALDO INICIAL')) { w.saldoInicial = v(r[1]); continue; }
+    if (c0u.includes('SALDO ACTUAL'))  { w.saldoActual  = v(r[1]); continue; }
+
+    // KPI row — detect by presence of INGRESOS header or numeric row after it
+    if (c0u.includes('INGRESOS') && String(r[1]||'').toUpperCase().includes('EGRESOS')) { section = 'kpi_header'; continue; }
+    if (section === 'kpi_header' && (v(r[0]) !== 0 || v(r[1]) !== 0 || v(r[2]) !== 0)) {
+      w.ingresos = v(r[0]); w.egresos = v(r[1]); w.flujo = v(r[2]); w.cxc = v(r[3]); w.cxp = v(r[4]);
+      section = ''; continue;
+    }
+
+    if (c0u.includes('OPERACIONES') && !c0u.includes('TOTAL') && !c0u.includes('NO')) { section = 'ops'; inOps = false; continue; }
+    if (c0u.includes('GASTOS FIJOS') && !c0u.includes('TOTAL')) { section = 'fijos'; continue; }
+    if (c0u.includes('NO OPERATIVOS') && !c0u.includes('TOTAL')) { section = 'noop'; continue; }
+    if (c0u.includes('CUENTAS POR COBRAR') && !c0u.includes('TOTAL')) { section = 'cxc'; continue; }
+    if (c0u.includes('CUENTAS POR PAGAR') && !c0u.includes('TOTAL')) { section = 'cxp'; continue; }
+    if (c0u.includes('TOTAL')) continue;
+    if (c0u.includes('CONCEPTO') || c0u === 'NO' || c0u.includes('OPERACIÓN') || c0u.includes('OPERACION')) continue;
+
+    if (section === 'ops') {
+      const no = r[0], op = String(r[1]||'').trim();
+      if (!op) continue;
+      const ing = v(r[2]), egr = v(r[3]), util = v(r[4]), pct = v(r[5]);
+      const nota = String(r[6]||'').trim();
+      w.operaciones.push({ no, op, ing, egr, util, pct, nota });
+    }
+
+    if (section === 'fijos' || section === 'noop') {
+      const concepto = c0; const egreso = v(r[3]) || v(r[1]);
+      const nota = String(r[6]||r[5]||'').trim();
+      if (!concepto) continue;
+      if (section === 'fijos') w.gastosFijos.push({ concepto, egreso, nota });
+      else w.gastosNoOp.push({ concepto, egreso, nota });
+    }
+
+    if (section === 'cxc') { const c = c0, m = v(r[3])||v(r[1]); if (c) w.cuentasCobrar.push({ concepto: c, monto: m }); }
+    if (section === 'cxp') { const c = c0, m = v(r[3])||v(r[1]); if (c) w.cuentasPagar.push({ concepto: c, monto: m }); }
+  }
+
+  return w;
+}
+
+// ── Formatters ──
+const fmt = n => n === 0 ? '$0' : '$' + Math.abs(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtSign = n => (n >= 0 ? '+' : '–') + '$' + Math.abs(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (a, b) => b === 0 ? '0%' : (Math.abs(a / b) * 100).toFixed(1) + '%';
+
+// ── Renderer ──
+function renderReport(data, filename) {
+  $('upload-screen').style.display = 'none';
+  $('report').style.display = 'block';
+
+  // Period label from filename or summary
+  const periodo = (data.summary && data.summary.periodo)
+    ? data.summary.periodo
+    : filename.replace(/\.xlsx?$/i, '').replace(/[_]+/g, ' ').trim();
+  $('period-label').textContent = periodo;
+
+  // Monthly banner
+  const s = data.summary || {};
+  $('monthly-banner').innerHTML = `
+    <div>
+      <div class="monthly-label">Resumen mensual</div>
+      <div class="monthly-title">Resumen Financiero GARPA — ${periodo}</div>
+    </div>
+    <div class="monthly-kpis">
+      <div class="m-kpi"><div class="m-kpi-label">Ingresos</div><div class="m-kpi-value">${fmt(s.ingresos||0)}</div></div>
+      <div class="m-kpi"><div class="m-kpi-label">Egresos</div><div class="m-kpi-value">${fmt(s.egresos||0)}</div></div>
+      <div class="m-kpi"><div class="m-kpi-label">Flujo neto</div><div class="m-kpi-value ${(s.flujo||0)<0?'neg':''}">${fmtSign(s.flujo||0)}</div></div>
+      <div class="m-kpi"><div class="m-kpi-label">CXC</div><div class="m-kpi-value">${fmt(s.cxc||0)}</div></div>
+      <div class="m-kpi"><div class="m-kpi-label">CXP</div><div class="m-kpi-value">${fmt(s.cxp||0)}</div></div>
+    </div>`;
+
+  // Tabs & panels
+  const tabsBar = $('tabs-bar');
+  const panelsContainer = $('panels-container');
+  tabsBar.innerHTML = '';
+  panelsContainer.innerHTML = '';
+
+  // Resumen tab first
+  const allTabs = [];
+  const resTab = document.createElement('button');
+  resTab.className = 'tab active';
+  resTab.innerHTML = 'Resumen<span class="tab-label">Mes completo</span>';
+  tabsBar.appendChild(resTab);
+  allTabs.push(resTab);
+  const resPanel = document.createElement('div');
+  resPanel.className = 'week-panel active';
+  resPanel.innerHTML = buildResumenHTML(s);
+  panelsContainer.appendChild(resPanel);
+
+  data.weeks.forEach(w => {
+    const tab = document.createElement('button');
+    tab.className = 'tab';
+    tab.innerHTML = `${w.semana || w.name}<span class="tab-label">${w.periodo || ''}</span>`;
+    tabsBar.appendChild(tab);
+    allTabs.push(tab);
+    const panel = document.createElement('div');
+    panel.className = 'week-panel';
+    panel.innerHTML = buildWeekHTML(w);
+    panelsContainer.appendChild(panel);
+  });
+
+  allTabs.forEach((tab, idx) => {
+    tab.onclick = () => {
+      allTabs.forEach((t,j) => t.classList.toggle('active', j===idx));
+      document.querySelectorAll('.week-panel').forEach((p,j) => p.classList.toggle('active', j===idx));
+    };
+  });
+}
+
+function buildResumenHTML(s) {
+  const total = (s.ingresos||0) + (s.egresos||0);
+  const ePct = total > 0 ? (s.egresos / total * 100).toFixed(1) : 50;
+  const iPct = total > 0 ? (100 - ePct).toFixed(1) : 50;
+  const flujoPos = (s.flujo||0) >= 0;
+  return `
+  <div class="top-row">
+    <div class="balance-card"><div class="bal-label">Total ingresos del mes</div><div class="bal-value" style="color:var(--green)">${fmt(s.ingresos||0)}</div></div>
+    <div class="balance-card"><div class="bal-label">Total egresos del mes</div><div class="bal-value" style="color:var(--red)">${fmt(s.egresos||0)}</div></div>
+  </div>
+  <div class="kpi-strip" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kpi-card flu"><div class="kpi-label">Flujo neto del mes</div><div class="kpi-value">${fmtSign(s.flujo||0)}</div></div>
+    <div class="kpi-card cxc"><div class="kpi-label">Cuentas por cobrar</div><div class="kpi-value">${fmt(s.cxc||0)}</div></div>
+    <div class="kpi-card cxp"><div class="kpi-label">Cuentas por pagar</div><div class="kpi-value">${fmt(s.cxp||0)}</div></div>
+  </div>
+  <div class="flow-wrap">
+    <div class="flow-legend" style="margin-bottom:4px;"><span class="il">Ingresos — ${fmt(s.ingresos||0)}</span><span class="el">Egresos — ${fmt(s.egresos||0)}</span></div>
+    <div class="flow-bar-track"><div class="flow-bar-fill" style="width:${ePct}%;background:${parseFloat(ePct)>50?'var(--red)':'var(--green)'}"></div></div>
+    <div class="flow-legend"><span>${iPct}% ingresos</span><span>${ePct}% egresos</span></div>
+  </div>
+  <div class="sec-head">Balance mensual</div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Concepto</th><th class="r">Monto</th></tr></thead>
+    <tbody>
+      <tr><td>Total ingresos</td><td class="r" style="color:var(--green);font-family:var(--mono)">${fmt(s.ingresos||0)}</td></tr>
+      <tr><td>Total egresos</td><td class="r" style="color:var(--red);font-family:var(--mono)">${fmt(s.egresos||0)}</td></tr>
+      <tr class="tbl-total"><td>Flujo neto</td><td class="r" style="color:${flujoPos?'var(--green)':'var(--amber)'};font-family:var(--mono)">${fmtSign(s.flujo||0)}</td></tr>
+    </tbody>
+  </table></div>
+  <div class="two-col">
+    <div class="mini-card" style="padding:1rem 1.25rem">
+      <div class="sec-head" style="margin-bottom:.75rem">Cuentas por cobrar</div>
+      <div class="bal-value" style="color:var(--blue);font-size:20px">${fmt(s.cxc||0)}</div>
+      <div class="bal-label" style="margin-top:6px">Pendiente de cobro</div>
+    </div>
+    <div class="mini-card" style="padding:1rem 1.25rem">
+      <div class="sec-head" style="margin-bottom:.75rem">Cuentas por pagar</div>
+      <div class="bal-value" style="color:var(--purple);font-size:20px">${fmt(s.cxp||0)}</div>
+      <div class="bal-label" style="margin-top:6px">Compromisos pendientes</div>
+    </div>
+  </div>`;
+}
+
+function buildWeekHTML(w) {
+  const hasData = w.ingresos > 0 || w.egresos > 0;
+  const total = w.ingresos + w.egresos;
+  const ePct = total > 0 ? (w.egresos / total * 100).toFixed(1) : 50;
+  const iPct = total > 0 ? (100 - ePct).toFixed(1) : 50;
+  const barColor = w.flujo >= 0 ? 'var(--green)' : 'var(--red)';
+
+  let html = `
+    <div class="top-row">
+      <div class="balance-card"><div class="bal-label">Saldo inicial</div><div class="bal-value" style="color:var(--text2)">${fmt(w.saldoInicial)}</div></div>
+      <div class="balance-card"><div class="bal-label">Saldo actual</div><div class="bal-value">${fmt(w.saldoActual)}</div></div>
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-card ing"><div class="kpi-label">Ingresos</div><div class="kpi-value">${fmt(w.ingresos)}</div></div>
+      <div class="kpi-card egr"><div class="kpi-label">Egresos</div><div class="kpi-value">${fmt(w.egresos)}</div></div>
+      <div class="kpi-card flu"><div class="kpi-label">Flujo</div><div class="kpi-value">${fmtSign(w.flujo)}</div></div>
+      <div class="kpi-card cxc"><div class="kpi-label">CXC</div><div class="kpi-value">${fmt(w.cxc)}</div></div>
+      <div class="kpi-card cxp"><div class="kpi-label">CXP</div><div class="kpi-value">${fmt(w.cxp)}</div></div>
+    </div>
+    <div class="flow-wrap">
+      <div class="flow-legend" style="margin-bottom:4px;"><span class="il">Ingresos — ${fmt(w.ingresos)}</span><span class="el">Egresos — ${fmt(w.egresos)}</span></div>
+      <div class="flow-bar-track"><div class="flow-bar-fill" style="width:${ePct}%;background:${barColor};"></div></div>
+      <div class="flow-legend"><span>${iPct}% ingresos</span><span>${ePct}% egresos</span></div>
+    </div>`;
+
+  if (!hasData) {
+    html += `<div class="no-data"><div style="font-size:32px;margin-bottom:.75rem;opacity:.3">📋</div><p>Sin operaciones registradas</p><p style="font-size:11px;margin-top:6px;color:var(--text3)">${w.periodo || ''}</p></div>`;
+    return html;
+  }
+
+  // Operations table
+  if (w.operaciones.length > 0) {
+    const totalIng = w.operaciones.reduce((a,o)=>a+o.ing,0);
+    const totalEgr = w.operaciones.reduce((a,o)=>a+o.egr,0);
+    const totalUtil = w.operaciones.reduce((a,o)=>a+o.util,0);
+
+    html += `<div class="sec-head">Operaciones</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th style="width:36px">#</th><th>Operación</th><th class="r">Ingreso</th><th class="r">Egreso</th><th class="r">Utilidad</th><th class="r" style="width:72px">%</th><th>Notas</th></tr></thead>
+      <tbody>`;
+    w.operaciones.forEach(o => {
+      const utilHtml = o.util !== 0
+        ? `<span class="${o.util>0?'util-pos':'util-neg'}">${fmtSign(o.util)}</span>`
+        : `<span style="color:var(--text3)">—</span>`;
+      const pctHtml = o.pct > 0
+        ? `<span style="color:var(--green);font-family:var(--mono);font-size:12px;font-weight:500">${(o.pct*100).toFixed(2)}%</span>`
+        : `<span style="color:var(--text3)">—</span>`;
+      html += `<tr>
+        <td style="color:var(--text3);font-size:11px">${o.no}</td>
+        <td><span class="op-chip">${o.op}</span></td>
+        <td class="r" style="${o.ing>0?'color:var(--text)':'color:var(--text3)'}">${o.ing>0?fmt(o.ing):'—'}</td>
+        <td class="r" style="${o.egr>0?'color:var(--text)':'color:var(--text3)'}">${o.egr>0?fmt(o.egr):'—'}</td>
+        <td class="r">${utilHtml}</td>
+        <td class="r">${pctHtml}</td>
+        <td>${o.nota?`<span class="note-txt">${o.nota}</span>`:''}</td>
+      </tr>`;
+    });
+    html += `<tr class="tbl-total">
+        <td colspan="2">Total operaciones</td>
+        <td class="r">${fmt(totalIng)}</td>
+        <td class="r">${fmt(totalEgr)}</td>
+        <td class="r">${fmtSign(totalUtil)}</td>
+        <td></td><td></td>
+      </tr></tbody></table></div>`;
+  }
+
+  // Gastos fijos + no operativos
+  html += `<div class="two-col">`;
+  html += buildMiniTable('Gastos fijos', w.gastosFijos, 'Total gastos fijos');
+  html += buildMiniTable('Gastos no operativos', w.gastosNoOp, 'Total');
+  html += `</div>`;
+
+  // CXC + CXP
+  if (w.cuentasCobrar.length > 0 || w.cuentasPagar.length > 0) {
+    html += `<div class="two-col">`;
+    html += buildMiniTableMonto('Cuentas por cobrar (CXC)', w.cuentasCobrar, 'Total CXC');
+    html += buildMiniTableMonto('Cuentas por pagar (CXP)', w.cuentasPagar, 'Total CXP');
+    html += `</div>`;
+  }
+
+  return html;
+}
+
+function buildMiniTable(title, rows, totalLabel) {
+  const total = rows.reduce((a,r)=>a+r.egreso,0);
+  const hasRows = rows.filter(r=>r.egreso>0 || r.concepto).length > 0;
+  let html = `<div><div class="sec-head">${title}</div><div class="mini-card"><table>
+    <thead><tr><th>Concepto</th><th class="r">Egreso</th><th>Notas</th></tr></thead><tbody>`;
+  if (hasRows) {
+    rows.forEach(r => {
+      if (!r.concepto) return;
+      html += `<tr><td>${r.concepto}</td><td class="r" style="${r.egreso>0?'color:var(--text)':'color:var(--text3)'}">${r.egreso>0?fmt(r.egreso):'—'}</td><td>${r.nota?`<span class="note-txt">${r.nota}</span>`:''}</td></tr>`;
+    });
+  } else {
+    html += `<tr><td class="dim" colspan="3">Sin registros</td></tr>`;
+  }
+  html += `<tr class="mini-foot"><td>${totalLabel}</td><td class="r">${fmt(total)}</td><td></td></tr>
+    </tbody></table></div></div>`;
+  return html;
+}
+
+function buildMiniTableMonto(title, rows, totalLabel) {
+  const total = rows.reduce((a,r)=>a+r.monto,0);
+  let html = `<div><div class="sec-head">${title}</div><div class="mini-card"><table>
+    <thead><tr><th>Concepto</th><th class="r">Monto</th></tr></thead><tbody>`;
+  if (rows.length > 0) {
+    rows.forEach(r => {
+      html += `<tr><td>${r.concepto}</td><td class="r" style="color:var(--text)">${fmt(r.monto)}</td></tr>`;
+    });
+  } else {
+    html += `<tr><td class="dim" colspan="2">Sin registros</td></tr>`;
+  }
+  html += `<tr class="mini-foot"><td>${totalLabel}</td><td class="r">${fmt(total)}</td></tr>
+    </tbody></table></div></div>`;
+  return html;
+}
+</script>
+</body>
+</html>
